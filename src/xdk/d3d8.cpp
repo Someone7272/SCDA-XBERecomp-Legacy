@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cwchar>
 #include <unordered_map>
 
 #include "app/app.h"
@@ -202,6 +203,19 @@ void ApplyShadows() {
     if (g_backend) g_backend->ApplyShadows(g_state);
 }
 
+void SceneBegin(const float* world_to_screen, const float* camera_to_screen) {
+    std::lock_guard<std::recursive_mutex> lock(g_lock);
+    gpu::SceneView v;
+    std::memcpy(v.world_to_screen, world_to_screen, sizeof(v.world_to_screen));
+    std::memcpy(v.camera_to_screen, camera_to_screen, sizeof(v.camera_to_screen));
+    if (g_backend) g_backend->SceneBegin(v);
+}
+
+void SceneEnd() {
+    std::lock_guard<std::recursive_mutex> lock(g_lock);
+    if (g_backend) g_backend->SceneEnd(g_state);
+}
+
 }  // namespace d3d
 
 using namespace d3d;
@@ -233,17 +247,20 @@ HLE_STDCALL(Direct3D_CreateDevice, 6) {
         g_depth = NewSurface(w, h, zf, zf == 0x30 || zf == 0x31 ? 2 : 4);  // 0x30 LIN_D16, 0x31 LIN_F16
     }
     if (!g_backend) {
-        g_backend = gpu::CreateBackend();
+        app::Renderer renderer = app::Get().renderer;
+        // the threaded backend keeps the size for a renderer swapped in later
+        g_backend = gpu::CreateThreadedBackend(gpu::CreateBackend(renderer), renderer);
         if (!g_backend->Init(w, h)) {
             LOGE("d3d: renderer init failed");
             // no owner window, as this runs on the title's thread and the window may already be fullscreen over the box
-            MessageBoxW(nullptr,
-                        L"Direct3D 12 could not be started. Make sure your graphics card supports it and its driver "
-                        L"is up to date.",
-                        L"Splinter Cell: Double Agent", MB_ICONERROR | MB_TOPMOST);
+            wchar_t text[160];
+            std::swprintf(text, std::size(text),
+                          L"%hs could not be started. "
+                          L"Make sure your graphics card supports it and its driver is up to date.",
+                          app::RendererName(renderer));
+            MessageBoxW(nullptr, text, L"Splinter Cell: Double Agent", MB_ICONERROR | MB_TOPMOST);
             Shutdown(1);
         }
-        g_backend = gpu::CreateThreadedBackend(std::move(g_backend));
     }
     g_state = gpu::State{};
     g_state.viewport = {0, 0, w, h, 0.0f, 1.0f};

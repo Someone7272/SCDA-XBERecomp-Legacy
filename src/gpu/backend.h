@@ -5,6 +5,10 @@
 
 #include "gpu/state.h"
 
+namespace app {
+enum class Renderer : uint32_t;
+}
+
 namespace gpu {
 
 // D3DCLEAR flags as the XDK defines them
@@ -15,6 +19,12 @@ enum : uint32_t {
 };
 
 constexpr int kOcclusionParams = 10;
+
+// the frame's view as its scene node keeps them, rows of 4: world to -1..1 y up, and camera to screen
+struct SceneView {
+    float world_to_screen[16];
+    float camera_to_screen[16];
+};
 constexpr int kShadowFilterParams = 2;
 
 class Backend {
@@ -49,6 +59,10 @@ public:
     // depth with view z = p[0] / (ndc depth - p[1]); ApplyShadows, after the game's own edge blur, writes it back
     virtual void FilterShadows(const State&, const float /*p*/[kShadowFilterParams]) {}
     virtual void ApplyShadows(const State&) {}
+    // TAA and FSR over the frame's view: from SceneBegin its draws to back buffer sized targets are jittered, SceneEnd
+    // resolves them into the scene before the post effects
+    virtual void SceneBegin(const SceneView&) {}
+    virtual void SceneEnd(const State&) {}
 
     // the XDK's fences and busy checks against the render thread; a backend that draws at once is never behind
     virtual uint32_t Fence() { return ++fence_; }
@@ -58,14 +72,20 @@ public:
     virtual void WaitResource(uint32_t /*resource*/) {}
     // until the GPU has drawn present number n, counted from 0; any thread
     virtual void WaitGpuFrame(uint64_t /*n*/) {}
+    // the GPU was removed, hung or reset: nothing drawn shows again; any thread
+    virtual bool Lost() { return false; }
 
 private:
     uint32_t fence_ = 0;
 };
 
-std::unique_ptr<Backend> CreateBackend();
+std::unique_ptr<Backend> CreateBackend(app::Renderer renderer);
+// a feature level 11_0 device on the hardware adapter the Direct3D 12 renderer uses
+bool D3D12Supported();
 // the same backend driven from a thread of its own: calls return once recorded
-std::unique_ptr<Backend> CreateThreadedBackend(std::unique_ptr<Backend> inner);
+// it swaps in the renderer the settings name after the present that finds them changed; renderer: inner's
+// one that fails to start, or loses the GPU, gives way to the first of the others that starts
+std::unique_ptr<Backend> CreateThreadedBackend(std::unique_ptr<Backend> inner, app::Renderer renderer);
 
 // the pipeline library to disk now: before a quick reboot starts the next process, and at quit
 void SavePipelineCache();

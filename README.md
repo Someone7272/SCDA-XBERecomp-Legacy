@@ -48,6 +48,7 @@ Only issues that are specific to this fork will be investigated. If you can repr
 - **Colour Blind Mode** - Adjusts the colours for Protanopia, Deuteranopia or Tritanopia.
 
 ### Graphics
+- **Renderer** - Choose between DirectX 12, DirectX 11 and Vulkan, which can be switched while the game is running.
 - **Multisample Antialiasing (MSAA)** - Enables 2x, 4x or 8x MSAA to smooth jagged edges while preserving a sharp image. MSAA does not smooth alpha-tested edges such as fences and foliage.
 <div align="center">
   <table>
@@ -197,7 +198,7 @@ As the host, you must port forward the following ports on your router so other p
 - **CPU** with 2 cores and support for SSE3 and POPCNT
   - Intel Nehalem (Intel Core 1st Generation)
   - AMD K10 (AMD Phenom Series)
-- **GPU** with support for Direct3D 12
+- **GPU** with support for Direct3D 11 or Direct3D 12
   - NVIDIA GeForce GT 630 (Kepler)
   - AMD Radeon HD 7750
   - Intel HD Graphics 510 (Skylake)

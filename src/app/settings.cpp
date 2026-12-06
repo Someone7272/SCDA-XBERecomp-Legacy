@@ -21,12 +21,23 @@
 #include "app/app.h"
 #include "audio/output.h"
 #include "core/log.h"
+#include "gpu/backend.h"
 
 namespace app {
 
 namespace {
 
 const char* kModes[] = {"fullscreen", "windowed", "borderless"};
+// by Renderer
+const char* kRenderers[] = {"d3d11", "d3d12", "vulkan"};
+
+Renderer ParseRenderer(const toml::table& t, Renderer fallback) {
+    std::string name = t["renderer"].value_or(std::string());
+    for (uint32_t i = 0; i < std::size(kRenderers); i++) {
+        if (name == kRenderers[i]) return Renderer(i);
+    }
+    return fallback;
+}
 
 // "keyboard", "controllerN", both joined by '+', or "none"
 std::string PortName(const Port& p) {
@@ -70,6 +81,12 @@ void LoadGyro(const toml::table& t, gyro::Settings& g) {
 
 }  // namespace
 
+// Wine and Proton run Vulkan natively and Direct3D through a translation layer
+Renderer DefaultRenderer() {
+    if (GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "wine_get_version")) return Renderer::Vulkan;
+    return gpu::D3D12Supported() ? Renderer::D3D12 : Renderer::D3D11;
+}
+
 Settings& Get() {
     static Settings s;
     return s;
@@ -99,8 +116,13 @@ void Load() {
     s.colour_blind = std::min(t["colour_blind"].value_or(s.colour_blind), 3u);
     s.vsync = t["vsync"].value_or(s.vsync);
     s.hdr_output = t["hdr_output"].value_or(s.hdr_output);
+    s.renderer = ParseRenderer(t, s.renderer);
     s.aniso = t["anisotropic_filtering"].value_or(s.aniso);
     s.msaa = t["msaa"].value_or(s.msaa);
+    s.taa = t["taa"].value_or(s.taa);
+    s.fsr = t["fsr"].value_or(s.fsr);
+    if (s.fsr) s.taa = false;
+    if (s.taa || s.fsr) s.msaa = 0;
     s.smaa = t["smaa"].value_or(s.smaa);
     s.shadow_resolution = std::min(t["shadow_resolution"].value_or(s.shadow_resolution), 8192u);
     // 0 was the old UNLIMITED, now the furthest
@@ -186,8 +208,11 @@ toml::table Table() {
                   {"colour_blind", int64_t(s.colour_blind)},
                   {"vsync", s.vsync},
                   {"hdr_output", s.hdr_output},
+                  {"renderer", kRenderers[uint32_t(s.renderer)]},
                   {"anisotropic_filtering", int64_t(s.aniso)},
                   {"msaa", int64_t(s.msaa)},
+                  {"taa", s.taa},
+                  {"fsr", s.fsr},
                   {"smaa", s.smaa},
                   {"shadow_resolution", int64_t(s.shadow_resolution)},
                   {"shadow_distance", int64_t(s.shadow_distance)},

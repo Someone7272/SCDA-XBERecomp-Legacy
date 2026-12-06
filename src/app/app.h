@@ -22,6 +22,14 @@ inline constexpr uint32_t kVersusMaxFps = 240;
 
 enum class DisplayMode : uint32_t { Fullscreen, Windowed, Borderless };
 
+// what draws the frame
+enum class Renderer : uint32_t { D3D11, D3D12, Vulkan };
+inline const char* RendererName(Renderer r) {
+    if (r == Renderer::D3D11) return "Direct3D 11";
+    return r == Renderer::Vulkan ? "Vulkan" : "Direct3D 12";
+}
+Renderer DefaultRenderer();  // Vulkan on Wine and Proton, Direct3D 12 where it runs, else Direct3D 11
+
 // what a player's controller port has plugged in: the keyboard and mouse, a controller, or both
 struct Port {
     bool keyboard = false;
@@ -45,8 +53,11 @@ struct Settings {
     uint32_t colour_blind = 0;       // 0 off, 1 protanopia, 2 deuteranopia, 3 tritanopia
     bool vsync = true;
     bool hdr_output = true;          // HDR10 on a display with Windows HDR on
+    Renderer renderer = DefaultRenderer();
     uint32_t aniso = 0;              // 0 as the game asks
     uint32_t msaa = 0;               // samples a pixel of the scene, 0 off
+    bool taa = false;                // temporal anti aliasing in place of MSAA, over the view before its post effects
+    bool fsr = false;                // AMD FSR 3 in place of MSAA, the view drawn at the render resolution and upscaled
     bool smaa = false;               // over the finished frame, HUD included; combines with msaa
     uint32_t shadow_resolution = 512;  // shadow map edge, 0 follows the render scale; 512 is the console's, edge blur included
     uint32_t shadow_distance = 1;    // lights and their shadows turn off this many times further away, 1 to 8

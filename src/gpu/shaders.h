@@ -35,7 +35,15 @@ struct PixelKey {
     uint32_t proj = 0;       // fixed function: bit per stage sampled at coordinates divided by w
     uint32_t quad = 0;       // a screen quad: QuadHlsl
     uint32_t alphatest = 0;  // alpha test on: only then may the shader discard, which turns off early depth tests
+    uint32_t motion = 0;     // what a scene draw writes at SV_Target1: kWritesMotion or a reactive kind
     bool operator==(const PixelKey& o) const;
+};
+
+// PixelKey::motion: a scene draw's motion (MotionHlsl), or how much of the pixel a sprite covers (ReactiveHlsl)
+enum : uint32_t {
+    kWritesMotion = 1,
+    kReactiveAlpha = 2,   // blended by its alpha
+    kReactiveColour = 3,  // added as bright as it is
 };
 
 uint64_t Hash(const void* p, size_t n, uint64_t h = 1469598103934665603ull);
@@ -43,8 +51,10 @@ uint64_t Hash(const void* p, size_t n, uint64_t h = 1469598103934665603ull);
 PixelKey MakePixelKey(const State& s, const TexInfo tex[4]);
 
 // vertex program microcode to HLSL, regs is the bit mask of v registers the draw supplies
-// decode: VertexDecode per register, 4 bits each, for elements the input assembler hands over raw
-std::string VertexProgramHlsl(const std::vector<uint32_t>& program, uint16_t regs, uint64_t decode = 0);
+// decode: VertexDecode per register, 4 bits each, for elements the input assembler hands over raw; motion: TAA's
+// variant, which also runs the program over last frame's constants
+std::string VertexProgramHlsl(const std::vector<uint32_t>& program, uint16_t regs, uint64_t decode = 0,
+                              bool motion = false);
 // fixed function vertex state a shader is built for
 struct FixedKey {
     uint32_t light = 0;    // bit 0 lighting, 1 specular, 2 local viewer, 3 normalize, then D3DMCS 2 bits each from bit 8:
