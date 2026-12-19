@@ -15,7 +15,7 @@ struct X86Context;
 // the host side: window, settings, options menu
 namespace app {
 
-inline constexpr int kVersion = 3;  // release number, the GitHub release tag is V<number>
+inline constexpr int kVersion = 4;  // release number, the GitHub release tag is V<number>
 inline constexpr uint32_t kFpsCapRefresh = 1;  // fps_cap: the monitor's refresh rate
 // versus caps top out here, as SCCT PC versus, so a player's net traffic stays bounded; UNLIMITED lifts it
 inline constexpr uint32_t kVersusMaxFps = 240;
